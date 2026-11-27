@@ -1,0 +1,54 @@
+
+name: Build PanVK Android ARM64 SanPiw
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout PanVK
+        uses: actions/checkout@v4
+        with:
+          repository: JimVulkan/mali-panvk
+          ref: v1.6.0
+          path: mali-panvk
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget ca-certificates \
+            software-properties-common meson ninja-build \
+            glslang-tools pkg-config python3-mako \
+            python3-packaging python3-yaml python3-pip
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 21
+          sudo apt-get install -y llvm-21-dev libclang-21-dev \
+            clang-21 libclc-21-dev libllvmspirvlib-21-dev
+          python3 -m pip install --break-system-packages \
+            'meson>=1.4' mako packaging pyyaml
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build driver
+        working-directory: mali-panvk
+        run: |
+          sdkmanager "ndk;29.0.14206865"
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          ./build.sh "$ANDROID_NDK_HOME"
+          sha256sum dist/*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PanVK-Mali-G610-MC4-test
+          path: mali-panvk/dist/*.zip
+          if-no-files-found: error
+          
